@@ -24,7 +24,7 @@ function cloudStatus(message){$('#cloud-status').textContent=message}
 function resetCloudUser(user){
   cloudGeneration++;cloudUser=user;cloudRevision=0;cloudReady=false;
   data={trades:[],holdings:[]};$('#editor').close();$('#account-dialog').close();$('#feature-dialog').close();$('#journal-dialog').close();render();
-  $('#app-shell').hidden=!user;$('#auth-screen').hidden=!!user;
+  $('#app-shell').hidden=!user;
   $('#account-email').textContent=user?.email||'';
 }
 async function loadCloud(){
@@ -32,87 +32,44 @@ async function loadCloud(){
   const userId=cloudUser.id,generation=cloudGeneration;cloudReady=false;cloudBusy=true;
   $('#sync').disabled=true;cloudStatus('กำลังโหลดข้อมูล…');
   try{
-    const {data:row,error}=await cloud.from('littleapp_journals').select('payload,revision').eq('user_id',userId).maybeSingle();
+    const row=await SheetStore.read(),error=null;
     if(generation!==cloudGeneration)return;
     if(error)throw error;
     const next=row?.payload||{trades:[],holdings:[]};
     if(!valid(next))throw Error('INVALID_DATA');
     data=next;cloudRevision=row?.revision||0;cloudReady=true;render();
-    cloudStatus('โหลดข้อมูลแล้ว · '+new Date().toLocaleTimeString('th-TH'));
-  }catch{
-    if(generation===cloudGeneration){cloudStatus('โหลดไม่สำเร็จ · ตรวจอินเทอร์เน็ตและการสร้างตาราง แล้วกดโหลดข้อมูลล่าสุด');toast('ยังโหลดข้อมูลไม่สำเร็จ จึงยังแก้ไขไม่ได้')}
+    cloudStatus(cloudRevision===0?'เชื่อมชีตแล้ว · ยังไม่มีข้อมูลที่ย้ายหรือบันทึก':'โหลด Google Sheets แล้ว · '+new Date().toLocaleTimeString('th-TH'));
+  }catch(error){
+    if(generation===cloudGeneration){cloudStatus(error.message||'โหลด Google Sheets ไม่สำเร็จ');toast('ยังโหลดข้อมูลไม่สำเร็จ จึงยังแก้ไขไม่ได้')}
   }finally{cloudBusy=false;$('#sync').disabled=false;}
 }
 async function save(next){
   next={...next,accounts:next.accounts||defaultAccounts()};
   if(!cloudUser||!cloudReady||cloudBusy){toast('กรุณาโหลดข้อมูลให้สำเร็จก่อนบันทึก');return false}
+  if(!SheetStore.canWrite()){toast('โหมดอ่านอย่างเดียว กรุณาเปิดโหมดเจ้าของก่อนบันทึก');return false}
   if(!valid(next)){toast('ข้อมูลไม่ถูกต้อง หรือมีรายการขายเกินจำนวนที่ถือ');return false}
   if(new TextEncoder().encode(JSON.stringify(next)).length>8000000){toast('ข้อมูลเกิน 8 MB กรุณาสำรองข้อมูลแล้วลดภาพแนบ');return false}
   const generation=cloudGeneration;cloudBusy=true;
   $('#entry-form').inert=true;$('#app-shell').inert=true;cloudStatus('กำลังบันทึก…');
   try{
-    const {data:revision,error}=await cloud.rpc('littleapp_save',{p_payload:next,p_revision:cloudRevision});
+    const revision=await SheetStore.write(next,cloudRevision),error=null;
     if(generation!==cloudGeneration)return false;
     if(error)throw error;
     if(!Number.isInteger(revision))throw Error('INVALID_REVISION');
-    cloudRevision=revision;data=next;render();cloudStatus('บันทึกออนไลน์แล้ว · '+new Date().toLocaleTimeString('th-TH'));return true;
+    cloudRevision=revision;data=next;render();cloudStatus('บันทึกใน Google Sheets แล้ว · '+new Date().toLocaleTimeString('th-TH'));return true;
   }catch(error){
     if(generation===cloudGeneration){
       // A failed response can still mean a committed write. Require a fresh read before retrying.
       cloudReady=false;
       const conflict=String(error.message).includes('REVISION_CONFLICT');
-      const message=conflict?'มีการแก้ไขจากอุปกรณ์อื่น กรุณาคัดลอกข้อความที่ยังไม่บันทึก แล้วปิดฟอร์มและโหลดข้อมูลล่าสุด':'ยืนยันการบันทึกไม่ได้ กรุณาคัดลอกข้อความที่ยังไม่บันทึก แล้วปิดฟอร์มและโหลดข้อมูลล่าสุดเพื่อตรวจสอบ';
+      const message=conflict?'มีการแก้ไขจากแท็บอื่น กรุณาคัดลอกข้อความที่ยังไม่บันทึก แล้วปิดฟอร์มและโหลดข้อมูลล่าสุด':'ยืนยันการบันทึกไม่ได้ กรุณาคัดลอกข้อความที่ยังไม่บันทึก แล้วปิดฟอร์มและโหลดข้อมูลล่าสุดเพื่อตรวจสอบ';
       $('#form-error').textContent=message;cloudStatus(message);toast('ยังไม่ยืนยันว่าบันทึกสำเร็จ');
     }
     return false;
   }finally{cloudBusy=false;$('#entry-form').inert=false;$('#app-shell').inert=false;}
 }
 async function initCloud(){
-  const config=window.LITTLEAPP_CONFIG||{};
-  if(!/^https:\/\/[^/]+\.supabase\.co\/?$/.test(config.supabaseUrl||'')||!config.supabasePublishableKey){
-    $('#auth-message').textContent='ยังไม่ได้ตั้งค่าการเชื่อมต่อ กรุณาใส่ Project URL และ Publishable key ใน config.js แล้ว deploy ใหม่';
-    $('#auth-form').querySelectorAll('button').forEach(b=>b.disabled=true);return;
-  }
-  if(!window.supabase){$('#auth-message').textContent='โหลดระบบเชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า';return}
-  cloud=window.supabase.createClient(config.supabaseUrl,config.supabasePublishableKey);
-  let authSequence=0;
-  cloud.auth.onAuthStateChange((event,session)=>{
-    // Do not call other Supabase APIs inside the auth callback lock.
-    const sequence=++authSequence;
-    setTimeout(async()=>{
-      if(sequence!==authSequence)return;
-      const user=session?.user||null;
-      if(user?.id===cloudUser?.id)return;
-      resetCloudUser(user);if(user)await loadCloud();
-    },0);
-  });
-  const {data:sessionData,error}=await cloud.auth.getSession();
-  if(error){$('#auth-message').textContent='อ่านสถานะเข้าสู่ระบบไม่สำเร็จ กรุณารีเฟรชหน้า';return}
-  if(sessionData.session?.user&&!cloudUser){resetCloudUser(sessionData.session.user);await loadCloud()}
-  async function authenticate(signup){
-    if(!$('#auth-form').reportValidity())return;
-    const email=$('#auth-email').value.trim(),password=$('#auth-password').value;
-    $('#auth-form').querySelectorAll('button').forEach(b=>b.disabled=true);
-    $('#auth-message').textContent=signup?'กำลังสมัครบัญชี…':'กำลังเข้าสู่ระบบ…';
-    try{
-      const result=signup?await cloud.auth.signUp({email,password}):await cloud.auth.signInWithPassword({email,password});
-      if(result.error)throw result.error;
-      $('#auth-password').value='';
-      $('#auth-message').textContent=signup?'หากสมัครได้ ระบบจะส่งอีเมลให้ยืนยัน จากนั้นกลับมาเข้าสู่ระบบ หากไม่พบอีเมลให้ตรวจโฟลเดอร์สแปม หรือใช้บัญชีที่สร้างไว้แล้ว':'เข้าสู่ระบบแล้ว';
-    }catch(error){
-      const code=error.code||'';
-      $('#auth-message').textContent=code==='email_not_confirmed'?'กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ':code==='over_email_send_rate_limit'?'ส่งอีเมลเกินโควตาชั่วคราว กรุณารอแล้วลองใหม่':signup?'สมัครไม่สำเร็จ ตรวจการเปิดสมัครบัญชีและนโยบายรหัสผ่านใน Supabase':'เข้าสู่ระบบไม่สำเร็จ ตรวจอีเมล รหัสผ่าน และการเชื่อมต่อ';
-    }finally{$('#auth-form').querySelectorAll('button').forEach(b=>b.disabled=false)}
-  }
-  $('#auth-form').onsubmit=e=>{e.preventDefault();authenticate(false)};
-  $('#signup').onclick=()=>authenticate(true);
-  $('#signout').onclick=async()=>{
-    if(cloudBusy)return;$('#signout').disabled=true;
-    try{const {error}=await cloud.auth.signOut({scope:'local'});if(error)throw error;resetCloudUser(null);$('#auth-message').textContent='ออกจากระบบแล้ว'}
-    catch{toast('ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง')}
-    finally{$('#signout').disabled=false}
-  };
-  $('#sync').onclick=()=>loadCloud();
+ cloudUser={id:'local-owner'};$('#app-shell').hidden=false;$('#account-email').textContent='กรณีศึกษาสาธารณะ · ข้อมูลจาก Google Sheets';$('#sync').onclick=()=>loadCloud();await loadCloud();
 }
 
 function stat(label,value,unit,sub,icon){return `<article class="stat"><div class="stat-label">${label}<span>${icon}</span></div><strong>${value}<em>${unit}</em></strong><small>${sub}</small></article>`}
@@ -159,5 +116,4 @@ $('#account-form').onsubmit=async e=>{
   $('#account-form').inert=true;
   try{if(await save({...data,accounts:id==='new'?[...list,item]:list.map(a=>a.id===id?item:a)})){$('#account-dialog').close();toast('บันทึกพอร์ตแล้ว')}else{$('#account-error').textContent='ยังบันทึกไม่ได้ ปิดหน้าต่างแล้วโหลดข้อมูลล่าสุดก่อนลองใหม่'}}finally{$('#account-form').inert=false}
 };
-initCloud();
-
+window.addEventListener('DOMContentLoaded',()=>initCloud(),{once:true});
