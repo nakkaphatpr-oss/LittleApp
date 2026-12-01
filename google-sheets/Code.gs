@@ -8,11 +8,12 @@ function book(){return SpreadsheetApp.openById(BOOK_ID)}
 function sheet(name){const s=book().getSheetByName(name);if(!s)throw Error('SETUP_REQUIRED');return s}
 function values(name){const s=sheet(name);return s.getLastRow()?s.getRange(1,1,s.getLastRow(),s.getLastColumn()).getValues():[]}
 function meta(){const r=values('_Meta')[1];return r?{revision:Number(r[0]),time:r[1],requestId:r[2],hash:r[3],start:Number(r[4]),count:Number(r[5]),bytes:Number(r[6])}:{revision:0,count:0}}
-function doGet(e){try{const m=meta();if(e.parameter.action!=='page')return reply({ok:true,...m});const revision=Number(e.parameter.revision),page=Number(e.parameter.page);if(!Number.isInteger(page)||page<0)throw Error('INVALID_PAGE');const record=values('_Commits').slice(1).find(r=>Number(r[0])===revision);if(!record)throw Error('REVISION_NOT_FOUND');const start=Number(record[4]),count=Number(record[5]),offset=page*20;if(offset>=count)throw Error('INVALID_PAGE');return reply({ok:true,revision,page,parts:sheet('_Payloads').getRange(start+offset,3,Math.min(20,count-offset),1).getValues().map(r=>r[0])})}catch(e){return reply({ok:false,error:String(e.message)})}}
+function doGet(e){try{if(e.parameter.action==='image')return reply(readChart(e.parameter.id));const m=meta();if(e.parameter.action!=='page')return reply({ok:true,...m});const revision=Number(e.parameter.revision),page=Number(e.parameter.page);if(!Number.isInteger(page)||page<0)throw Error('INVALID_PAGE');const record=values('_Commits').slice(1).find(r=>Number(r[0])===revision);if(!record)throw Error('REVISION_NOT_FOUND');const start=Number(record[4]),count=Number(record[5]),offset=page*20;if(offset>=count)throw Error('INVALID_PAGE');return reply({ok:true,revision,page,parts:sheet('_Payloads').getRange(start+offset,3,Math.min(20,count-offset),1).getValues().map(r=>r[0])})}catch(e){return reply({ok:false,error:String(e.message)})}}
 function doPost(e){let lock;try{
  const f=JSON.parse(e.postData.contents),secret=PropertiesService.getScriptProperties().getProperty('BRIDGE_TOKEN');if(!secret||secret.length<32||f.token!==secret)throw Error('UNAUTHORIZED');
  lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error('BUSY');const m=meta();
  if(f.action==='auth')return reply({ok:true});
+ if(f.action==='imageUpload')return reply(uploadChart(f));
  if(f.action==='begin'){
   if(!/^[a-zA-Z0-9-]{16,80}$/.test(f.id)||!Number.isInteger(f.parts)||f.parts<1||f.parts>32||!Number.isInteger(f.revision)||f.revision!==m.revision)throw Error('REVISION_CONFLICT');
   const s=sheet('_Upload');s.clearContents();s.getRange(1,1,1,4).setValues([[f.id,f.revision,f.parts,new Date().toISOString()]]);return reply({ok:true});

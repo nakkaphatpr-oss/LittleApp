@@ -7,18 +7,20 @@ module.exports=async function handler(req,res){
  try{
   let target=url,options={redirect:'follow',signal:AbortSignal.timeout(55000)};
   if(req.method==='GET'){
-   const action=req.query.action==='page'?'page':'meta';const query=new URLSearchParams({action});
+   const action=['page','image'].includes(req.query.action)?req.query.action:'meta';const query=new URLSearchParams({action});
    if(action==='page'){for(const k of ['revision','page']){if(!/^\d{1,9}$/.test(String(req.query[k]??'')))return res.status(400).json({ok:false,error:'INVALID_PAGE'});query.set(k,req.query[k])}}
+   if(action==='image'){if(!/^[A-Za-z0-9_-]{10,150}$/.test(String(req.query.id||'')))return res.status(400).json({ok:false,error:'INVALID_IMAGE'});query.set('id',req.query.id)}
    target+='?'+query;
   }else if(req.method==='POST'){
    if(!equal(req.headers['x-littleapp-owner'],owner))return res.status(403).json({ok:false,error:'OWNER_KEY_REQUIRED'});
    const f=typeof req.body==='string'?JSON.parse(req.body):req.body;
-   if(!f||!['auth','begin','part','commit'].includes(f.action)||Buffer.byteLength(JSON.stringify(f))>600000)return res.status(400).json({ok:false,error:'INVALID_REQUEST'});
+   if(!f||!['auth','begin','part','commit','imageUpload'].includes(f.action)||Buffer.byteLength(JSON.stringify(f))>600000)return res.status(400).json({ok:false,error:'INVALID_REQUEST'});
    options={...options,method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...f,token:bridge})};
   }else return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});
   const response=await fetch(target,options);if(!response.ok)throw Error('BRIDGE_FAILED');const output=await response.json();
   if(typeof output.ok!=='boolean')throw Error('BRIDGE_FAILED');
-  if(!output.ok){const errors=['REVISION_CONFLICT','UPLOAD_REPLACED','MISSING_CHUNK','BUSY','SETUP_REQUIRED','UNAUTHORIZED','INVALID_PAYLOAD','INVALID_COLLECTION','INVALID_RECORD','INVALID_PAGE','INVALID_CHUNK','PAYLOAD_TOO_LARGE','REVISION_NOT_FOUND'];return res.status(output.error==='REVISION_CONFLICT'?409:502).json({ok:false,error:errors.includes(output.error)?output.error:'SHEETS_WRITE_FAILED'})}
+  if(!output.ok){const errors=['REVISION_CONFLICT','UPLOAD_REPLACED','MISSING_CHUNK','BUSY','SETUP_REQUIRED','UNAUTHORIZED','INVALID_PAYLOAD','INVALID_COLLECTION','INVALID_RECORD','INVALID_PAGE','INVALID_CHUNK','PAYLOAD_TOO_LARGE','REVISION_NOT_FOUND','INVALID_IMAGE','IMAGE_NOT_FOUND','IMAGE_ID_CONFLICT','DUPLICATE_IMAGE_FOLDER'];return res.status(output.error==='REVISION_CONFLICT'?409:502).json({ok:false,error:errors.includes(output.error)?output.error:'SHEETS_WRITE_FAILED'})}
+  if(req.method==='GET'&&req.query.action==='image'){if(output.mime!=='image/jpeg'||typeof output.data!=='string'||output.data.length>334000||!/^[A-Za-z0-9+/]+={0,2}$/.test(output.data))throw Error('INVALID_IMAGE');res.setHeader('Content-Type','image/jpeg');res.setHeader('Content-Disposition','inline');return res.status(200).end(Buffer.from(output.data,'base64'))}
   return res.status(200).json(output);
  }catch{return res.status(502).json({ok:false,error:'SHEETS_UNAVAILABLE'})}
 };

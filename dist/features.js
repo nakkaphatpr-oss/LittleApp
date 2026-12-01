@@ -45,7 +45,7 @@ function renderPlans(){
 }
 function renderReviews(){
   const rows=listOf('reviews').filter(r=>accountMatches(r)&&strategyMatches(r)).sort((a,b)=>b.date.localeCompare(a.date));
-  $('#feature-page').innerHTML=`<p>สมุดทบทวนแสดงทุกสกุลเงิน โดยกรองตามพอร์ตและกลยุทธ์</p><div class="review-grid">${rows.map(r=>{const linked=[...data.trades,...listOf('spotTransactions')].find(t=>t.id===r.tradeId);return `<article class="panel review-card"><div class="panel-title"><h2>${esc(r.title)}</h2><span class="tag">${esc(r.emotion)}</span></div><p>${esc(r.date)} · ${meta(r)}</p><p>${r.tradeId?'อ้างอิง: '+esc(linked?linked.symbol||linked.asset:'รายการเดิมถูกลบ'):'บันทึกอิสระ'}</p>${r.image?`<a href="${r.image}" download="LittleApp-chart.jpg"><img src="${r.image}" alt="ภาพกราฟประกอบบันทึก ${esc(r.title)}" loading="lazy"></a>`:''}${[['เหตุผลเข้า',r.entryReason],['เหตุผลออก',r.exitReason],['ข้อผิดพลาด',r.mistakes],['บทเรียน',r.lesson],['บันทึกเพิ่มเติม',r.note]].filter(v=>v[1]).map(([title,text])=>`<h3>${title}</h3><p class="preserve-lines">${esc(text)}</p>`).join('')}<div>${actionButtons('review',r.id)}</div></article>`}).join('')||'<article class="panel empty">ยังไม่มีบันทึกทบทวนในพอร์ตนี้</article>'}</div>`;
+  $('#feature-page').innerHTML=`<p>สมุดทบทวนแสดงทุกสกุลเงิน โดยกรองตามพอร์ตและกลยุทธ์</p><div class="review-grid">${rows.map(r=>{const linked=[...data.trades,...listOf('spotTransactions')].find(t=>t.id===r.tradeId);return `<article class="panel review-card"><div class="panel-title"><h2>${esc(r.title)}</h2><span class="tag">${esc(r.emotion)}</span></div><p>${esc(r.date)} · ${meta(r)}</p><p>${r.tradeId?'อ้างอิง: '+esc(linked?linked.symbol||linked.asset:'รายการเดิมถูกลบ'):'บันทึกอิสระ'}</p>${ChartImages.gallery(r)}${r.image?`<p>ภาพเดิม (ยังไม่ได้จัดเป็น Before / After)</p><a href="${r.image}" download="LittleApp-chart.jpg"><img src="${r.image}" alt="ภาพกราฟประกอบบันทึก ${esc(r.title)}" loading="lazy"></a>`:''}${[['เหตุผลเข้า',r.entryReason],['เหตุผลออก',r.exitReason],['ข้อผิดพลาด',r.mistakes],['บทเรียน',r.lesson],['บันทึกเพิ่มเติม',r.note]].filter(v=>v[1]).map(([title,text])=>`<h3>${title}</h3><p class="preserve-lines">${esc(text)}</p>`).join('')}<div>${actionButtons('review',r.id)}</div></article>`}).join('')||'<article class="panel empty">ยังไม่มีบันทึกทบทวนในพอร์ตนี้</article>'}</div>`;
 }
 render=function(){
   if(!extraViews.includes(view)){$('#feature-page').hidden=true;$('#stats').hidden=false;$('.records-panel').hidden=false;legacyRender();return}
@@ -80,34 +80,20 @@ function openFeature(mode,id,seed={}){
     const choices=[['','ไม่ผูกกับรายการ'],...data.trades.map(t=>[t.id,t.date+' · '+t.asset+' · '+accountName(t.accountId)]),...listOf('spotTransactions').map(t=>[t.id,t.date+' · '+t.symbol+' · '+t.type])];
     if(r.tradeId&&!choices.some(c=>c[0]===r.tradeId))choices.push([r.tradeId,'รายการเดิมถูกลบ']);
     fields=commonFields(r)+field('วันที่ทบทวน','date','date',r.date||date(),'required')+field('หัวข้อ','title','text',r.title||'','required maxlength="100"')+options('อารมณ์','emotion',['นิ่ง','มั่นใจ','กลัว','โลภ','เสียดาย','เครียด'],r.emotion||'นิ่ง')+options('ผูกกับการเทรด / ซื้อขาย','tradeId',choices,r.tradeId||'');
-    $('#feature-extra').innerHTML=textarea('เหตุผลเข้า','entryReason',r.entryReason||'')+textarea('เหตุผลออก','exitReason',r.exitReason||'')+textarea('ข้อผิดพลาด','mistakes',r.mistakes||'')+textarea('บทเรียนครั้งต่อไป','lesson',r.lesson||'')+textarea('บันทึกเพิ่มเติม','note',r.note||'')+'<label class="note-label">ภาพกราฟ (JPEG / PNG / WebP ไม่เกิน 5 MB)<input type="file" id="review-image" accept="image/jpeg,image/png,image/webp"></label><p>เก็บภาพบีบอัดหนึ่งภาพต่อบันทึก สูงสุดประมาณ 250 KB ใช้พื้นที่ฐานข้อมูลร่วมกับสมุดบันทึก</p><div id="image-preview"></div><button type="button" id="remove-image" class="text-button">นำภาพออก</button>';
+    $('#feature-extra').innerHTML=textarea('เหตุผลเข้า','entryReason',r.entryReason||'')+textarea('เหตุผลออก','exitReason',r.exitReason||'')+textarea('ข้อผิดพลาด','mistakes',r.mistakes||'')+textarea('บทเรียนครั้งต่อไป','lesson',r.lesson||'')+textarea('บันทึกเพิ่มเติม','note',r.note||'')+ChartImages.open(r)+(featureImage?'<p>ภาพเดิม (เก็บไว้ตามเดิม)</p><div id="image-preview"></div><button type="button" id="remove-image" class="text-button">นำภาพเดิมออก</button>':'');
   }
   $('#feature-fields').innerHTML=fields;
   $('#feature-form').oninput=()=>{if(featureMode==='plan')previewPlan()};
-  if(mode==='plan')previewPlan();if(mode==='review'){previewImage();$('#review-image').onchange=readImage;$('#remove-image').onclick=()=>{featureSession++;featureImage='';imageBusy=false;$('#review-image').value='';previewImage()}}
+  if(mode==='plan')previewPlan();if(mode==='review'){ChartImages.bind();if(featureImage){previewImage();$('#remove-image').onclick=()=>{featureImage='';previewImage()}}}
   $('#feature-dialog').showModal();
 }
 function planFromForm(){const p=Object.fromEntries(new FormData($('#feature-form')));for(const k of ['entry','stop','target','multiplier','risk','feeReserve','step'])p[k]=Number(p[k]);return p}
 function previewPlan(){const p=planFromForm(),unit=p.asset==='BTCUSD'?'BTC':p.asset==='XAUUSD'?'USD':'USDT';$('#plan-unit').textContent='วงเงินขาดทุนและค่าเผื่อใช้ '+unit+' · ราคาเข้า / SL / TP ใช้ '+(p.asset==='BTCUSDT'?'USDT':'USD')+' · ไม่ได้คำนวณเงินมาร์จินหรือ Liquidation';try{$('#plan-rr').textContent=`R:R ตามราคา 1 : ${money(LittleCore.rewardRisk(p),'USD')} · ก่อนค่าธรรมเนียม`}catch(e){$('#plan-rr').textContent=e.message}try{const s=LittleCore.sizing(p);$('#plan-result').textContent=`จำนวน ${qty(s.quantity)} · ขาดทุนประมาณ ${money(s.riskUsed,s.currency)} ${s.currency} · เป้ากำไรสุทธิ ${money(s.expected,s.currency)} ${s.currency} · R:R หลังค่าเผื่อ 1 : ${money(s.rr,'USD')}${s.quantity===0?' · วงเงินไม่พอสำหรับขั้นจำนวนนี้':''}`}catch(e){$('#plan-result').textContent=e.message}}
 function previewImage(){$('#image-preview').innerHTML=featureImage?`<img src="${featureImage}" alt="ภาพแนบที่เลือก">`:''}
-async function readImage(e){
-  const file=e.target.files[0];if(!file)return;const session=++featureSession;
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){$('#feature-error').textContent='ใช้ JPEG, PNG หรือ WebP ขนาดไม่เกิน 5 MB';return}
-  imageBusy=true;$('#feature-error').textContent='กำลังเตรียมภาพ…';
-  const url=URL.createObjectURL(file);
-  try{
-    const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});
-    let scale=Math.min(1,1400/Math.max(img.width,img.height)),encoded='';
-    const canvas=document.createElement('canvas');
-    for(let i=0;i<6;i++){canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(img,0,0,canvas.width,canvas.height);encoded=canvas.toDataURL('image/jpeg',.8);if(encoded.length<=330000)break;scale*=.75}
-    if(encoded.length>330000)throw Error('ภาพใหญ่เกินไป');
-    if(session===featureSession){featureImage=encoded;previewImage();$('#feature-error').textContent='ภาพพร้อมบันทึก'}
-  }catch{if(session===featureSession)$('#feature-error').textContent='อ่านภาพไม่สำเร็จ กรุณาเลือกไฟล์ใหม่'}finally{URL.revokeObjectURL(url);if(session===featureSession)imageBusy=false}
-}
 $('#feature-close').onclick=()=>{featureSession++;imageBusy=false;$('#feature-dialog').close()};
-$('#feature-dialog').addEventListener('cancel',()=>{featureSession++;imageBusy=false});
+$('#feature-dialog').addEventListener('cancel',e=>{if($('#feature-form').inert){e.preventDefault();return}featureSession++;imageBusy=false});
 $('#feature-form').onsubmit=async e=>{
-  e.preventDefault();if(!featureAllowed())return;if(imageBusy){$('#feature-error').textContent='รอเตรียมภาพให้เสร็จก่อน';return}
+  e.preventDefault();if(!featureAllowed())return;if(imageBusy||(featureMode==='review'&&ChartImages.busy())){$('#feature-error').textContent='รอเตรียมภาพให้เสร็จก่อน';return}
   let r=Object.fromEntries(new FormData(e.target)),next;
   if(featureMode==='review'&&r.tradeId){const linked=[...data.trades,...listOf('spotTransactions')].find(t=>t.id===r.tradeId);if(linked){r.accountId=linked.accountId||'unassigned';r.strategy=linked.strategy||'ทั่วไป'}}
   if(featureMode==='price'){next={...data,spotQuotes:[...listOf('spotQuotes').filter(q=>q.key!==featureId),{key:featureId,price:Number(r.price)}]}}
@@ -122,7 +108,7 @@ $('#feature-form').onsubmit=async e=>{
   }
   try{LittleCore.ledger(next)}catch(error){$('#feature-error').textContent=error.message;return}
   if(!valid(next)){$('#feature-error').textContent='ข้อมูลไม่ถูกต้อง ตรวจวันที่ ชื่อสินทรัพย์ และขนาดตัวเลข';return}
-  const dialogSession=featureSession;$('#feature-form').inert=true;
-  try{if(await save(next)){if(dialogSession===featureSession)$('#feature-dialog').close();toast('บันทึกออนไลน์แล้ว')}else{$('#feature-error').textContent='ยังบันทึกไม่สำเร็จ ตรวจสถานะการเชื่อมต่อและขนาดข้อมูล'}}finally{$('#feature-form').inert=false}
+  const dialogSession=featureSession,saveRevision=cloudRevision;$('#feature-form').inert=true;
+  try{if(featureMode==='review')await ChartImages.attach(r);if(saveRevision!==cloudRevision)throw Error('ข้อมูลเปลี่ยนระหว่างอัปโหลด กรุณาโหลดล่าสุดก่อนบันทึก');if(await save(next)){if(dialogSession===featureSession)$('#feature-dialog').close();toast('บันทึกออนไลน์แล้ว')}else{$('#feature-error').textContent='ยังบันทึกไม่สำเร็จ ตรวจสถานะการเชื่อมต่อและขนาดข้อมูล'}}catch(error){$('#feature-error').textContent=error.message||'อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่';}finally{$('#feature-form').inert=false}
 };
 render();

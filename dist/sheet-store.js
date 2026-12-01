@@ -9,5 +9,6 @@ const SheetStore=(()=>{
  async function write(payload,revision){if(!ownerKey)throw Error(messages.OWNER_KEY_REQUIRED);if(typeof CompressionStream==='undefined')throw Error('กรุณาใช้ Chrome, Edge, Firefox หรือ Safari รุ่นปัจจุบัน');const raw=JSON.stringify(payload);if(new TextEncoder().encode(raw).length>8000000)throw Error('ข้อมูลเกิน 8 MB กรุณาลดภาพแนบ');const hash=await digest(raw);const bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),encoded=btoa(binary(bytes)),id=crypto.randomUUID(),parts=Math.ceil(encoded.length/500000);
  await request({action:'begin',id,revision,parts});for(let i=0;i<parts;i++)await request({action:'part',id,index:i,data:encoded.slice(i*500000,(i+1)*500000)});const result=await request({action:'commit',id});if(result.hash!==hash||result.revision!==revision+1)throw Error('Google Sheets ยืนยันข้อมูลไม่ตรง กรุณาโหลดล่าสุด');return result.revision}
  async function unlock(key){ownerKey=key;try{await request({action:'auth'})}catch(e){ownerKey='';throw e}}
- return {read,write,unlock,lock:()=>{ownerKey=''},canWrite:()=>!!ownerKey};
+ async function uploadImage(stage,data,id){if(!ownerKey)throw Error(messages.OWNER_KEY_REQUIRED);const r=await request({action:"imageUpload",stage,data,id});if(!r.image||r.image.stage!==stage||!/^[A-Za-z0-9_-]{10,150}$/.test(r.image.fileId))throw Error("อัปโหลดภาพไม่สำเร็จ");return r.image}
+ return {read,write,unlock,uploadImage,lock:()=>{ownerKey=''},canWrite:()=>!!ownerKey};
 })();

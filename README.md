@@ -1,4 +1,4 @@
-# LittleApp v3.15 — Google Sheets
+# LittleApp v3.16 — Google Sheets
 
 อ่านและบันทึกข้อมูลผ่าน Google Sheets แทน Supabase และ IndexedDB เปิดอ่านสาธารณะโดยไม่ต้อง Login เจ้าของใช้กุญแจบันทึกซึ่งเก็บในหน่วยความจำของแท็บเท่านั้น
 
@@ -7,3 +7,5 @@
 ทำตาม [GOOGLE-SHEETS-SETUP.md](GOOGLE-SHEETS-SETUP.md) ใช้โฟลเดอร์นี้เป็น root ของ GitHub/Vercel ไม่ใช่เฉพาะ dist เพราะต้องมี api/journal.js ด้วย
 
 เอกสาร SUPABASE-SETUP และ UPDATE รุ่นเก่าเก็บเพื่ออ้างอิงประวัติ ไม่ใช้ติดตั้งรุ่นนี้ ไม่ลบข้อมูลต้นฉบับบน Supabase อัตโนมัติ
+
+แนบกราฟ Before / After บน Google Drive: ดู [UPDATE-V316.md](UPDATE-V316.md) ต้องอัปเดต Apps Script และอนุญาต Drive scope ก่อนใช้งาน
