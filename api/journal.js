@@ -1,9 +1,16 @@
-const {timingSafeEqual}=require('node:crypto');
-function equal(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&timingSafeEqual(x,y)}
+const {verify,createPublicKey}=require('node:crypto');
+function trusted(req,body){
+ try{
+  const ts=req.headers['x-device-time'],sig=req.headers['x-device-proof'];
+  if(!/^\d{13}$/.test(ts)||Math.abs(Date.now()-Number(ts))>300000||!sig)return false;
+  const key=createPublicKey({key:Buffer.from(process.env.LITTLEAPP_DEVICE_PUBLIC_KEY,'base64url'),type:'spki',format:'der'});
+  return verify('sha256',Buffer.from('journal-v1\n'+ts+'\n'+JSON.stringify(body)),{key,dsaEncoding:'ieee-p1363'},Buffer.from(sig,'base64'));
+ }catch{return false}
+}
 module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- const url=process.env.GOOGLE_SHEETS_WEB_APP_URL,bridge=process.env.GOOGLE_SHEETS_BRIDGE_TOKEN,owner=process.env.LITTLEAPP_OWNER_KEY;
- if(!url||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)||!bridge||bridge.length<32||!owner||owner.length<32)return res.status(503).json({ok:false,error:'SETUP_REQUIRED'});
+ const url=process.env.GOOGLE_SHEETS_WEB_APP_URL,bridge=process.env.GOOGLE_SHEETS_BRIDGE_TOKEN;
+ if(!url||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)||!bridge||bridge.length<32)return res.status(503).json({ok:false,error:'SETUP_REQUIRED'});
  try{
   let target=url,options={redirect:'follow',signal:AbortSignal.timeout(55000)};
   if(req.method==='GET'){
@@ -12,8 +19,8 @@ module.exports=async function handler(req,res){
    if(action==='image'){if(!/^[A-Za-z0-9_-]{10,150}$/.test(String(req.query.id||'')))return res.status(400).json({ok:false,error:'INVALID_IMAGE'});query.set('id',req.query.id)}
    target+='?'+query;
   }else if(req.method==='POST'){
-   if(!equal(req.headers['x-littleapp-owner'],owner))return res.status(403).json({ok:false,error:'OWNER_KEY_REQUIRED'});
    const f=typeof req.body==='string'?JSON.parse(req.body):req.body;
+   if(!trusted(req,f))return res.status(403).json({ok:false,error:'DEVICE_REQUIRED'});
    if(!f||!['auth','begin','part','commit','imageUpload'].includes(f.action)||Buffer.byteLength(JSON.stringify(f))>600000)return res.status(400).json({ok:false,error:'INVALID_REQUEST'});
    options={...options,method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...f,token:bridge})};
   }else return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});
