@@ -3,8 +3,15 @@ function trusted(req,body){
  try{
   const ts=req.headers['x-device-time'],sig=req.headers['x-device-proof'];
   if(!/^\d{13}$/.test(ts)||Math.abs(Date.now()-Number(ts))>300000||!sig)return false;
-  const key=createPublicKey({key:Buffer.from(process.env.LITTLEAPP_DEVICE_PUBLIC_KEY,'base64url'),type:'spki',format:'der'});
-  return verify('sha256',Buffer.from('journal-v1\n'+ts+'\n'+JSON.stringify(body)),{key,dsaEncoding:'ieee-p1363'},Buffer.from(sig,'base64'));
+  const message=Buffer.from('journal-v1\n'+ts+'\n'+JSON.stringify(body));
+  const signature=Buffer.from(sig,'base64');
+  return [process.env.LITTLEAPP_DEVICE_PUBLIC_KEY,process.env.LITTLEAPP_IPHONE_PUBLIC_KEY].some(encoded=>{
+   if(!encoded)return false;
+   try{
+    const key=createPublicKey({key:Buffer.from(encoded,'base64url'),type:'spki',format:'der'});
+    return key.asymmetricKeyType==='ec'&&key.asymmetricKeyDetails.namedCurve==='prime256v1'&&verify('sha256',message,{key,dsaEncoding:'ieee-p1363'},signature);
+   }catch{return false}
+  });
  }catch{return false}
 }
 module.exports=async function handler(req,res){

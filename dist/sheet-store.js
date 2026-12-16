@@ -19,7 +19,11 @@ const SheetStore=(()=>{
   });
   if(register&&pair){
    const pub=btoa(binary(new Uint8Array(await crypto.subtle.exportKey('spki',pair.publicKey)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-   document.querySelector('#registration-code')?.remove();const el=document.createElement('p');el.id='registration-code';el.style.overflowWrap='anywhere';el.textContent='รหัสอุปกรณ์สาธารณะ '+pub;document.querySelector('#cloud-status').after(el);
+   document.querySelector('#registration-code')?.remove();const el=document.createElement('p');el.id='registration-code';el.style.overflowWrap='anywhere';el.textContent='รหัสอุปกรณ์สาธารณะ ';
+   const code=document.createElement('span');code.textContent=pub;code.style.userSelect='all';code.style.webkitUserSelect='all';
+   const copy=document.createElement('button');copy.type='button';copy.textContent='คัดลอกรหัส';
+   copy.onclick=async()=>{try{await navigator.clipboard.writeText(pub);copy.textContent='คัดลอกแล้ว'}catch{const range=document.createRange();range.selectNodeContents(code);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);copy.textContent='เลือกคัดลอกจากเมนู'}};
+   el.append(code,document.createElement('br'),copy);document.querySelector('#cloud-status').after(el);
   }
   return pair;
  }
