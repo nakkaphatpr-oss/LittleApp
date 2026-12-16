@@ -19,7 +19,7 @@ const SheetsModel=(()=>{
 if(typeof module!=='undefined')module.exports=SheetsModel;
 
 // Only files created by this bridge in the designated chart folder are served.
-const CHART_FOLDER_ID='1cwRA89KBYmJUFq4v4iuA59TSduyyKCHh';
+const CHART_FOLDER_ID='1csmF198Cvtbn-F3UvN9tIPZNWiOGS18S';
 function setupImageFolders(){const lock=LockService.getScriptLock();lock.waitLock(15000);try{chartFolder('before');chartFolder('after')}finally{lock.releaseLock()}}
 function chartFolder(stage){
  if(!['before','after'].includes(stage))throw Error('INVALID_IMAGE');
