@@ -8,7 +8,7 @@ const SheetsModel=(()=>{
  function project(payload){
   if(!payload||!Array.isArray(payload.trades)||!Array.isArray(payload.holdings))throw Error('INVALID_PAYLOAD');
   const out={};
-  function add(name,r,parent='') {if(!r||typeof r!=='object')throw Error('INVALID_RECORD');const json=JSON.stringify(r);for(const [i,part] of textChunks(json).entries())(out[name]??=[]).push([r.id??r.key??'',parent,r.accountId??'',r.symbol??r.asset??'',r.currency??'',r.time??r.date??'',r.type??r.side??r.mode??'',r.quantity??'',r.entry??r.price??r.cost??'',r.exit??'',r.fee??'',r.amount??r.equity??r.balance??'',r.strategy??'',r.layer??'',String(r.note??'').slice(0,25000),i,part])}
+  function add(name,r,parent='') {if(!r||typeof r!=='object')throw Error('INVALID_RECORD');const json=JSON.stringify(r);for(const [i,part] of textChunks(json).entries())out[name].push([r.id??r.key??'',parent,r.accountId??'',r.symbol??r.asset??'',r.currency??'',r.time??r.date??'',r.type??r.side??r.mode??'',r.quantity??'',r.entry??r.price??r.cost??'',r.exit??'',r.fee??'',r.amount??r.equity??r.balance??'',r.strategy??'',r.layer??'',String(r.note??'').slice(0,25000),i,part])}
   for(const k of collections){if(payload[k]!=null&&!Array.isArray(payload[k]))throw Error('INVALID_COLLECTION');out['LA_'+k]=[headers];for(const r of payload[k]||[])add('LA_'+k,r)}
   for(const k of ['entries','closes','charges']){out['LA_'+k]=[headers];for(const t of payload.trades)for(const r of t[k]||[])add('LA_'+k,{...r,accountId:t.accountId,asset:t.asset,currency:t.currency},t.id)}
   return out;
