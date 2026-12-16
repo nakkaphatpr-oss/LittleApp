@@ -58,7 +58,8 @@ function openJournal(kind,id){
   $('#journal-close-fields').innerHTML=numeric('ราคาออกจริง','exit',t?.exit||'',1e-10)+field('วันที่ปิดจริง','closeDate','date',t?.closeDate||date(),'required');
   $('#journal-note').innerHTML=`<details ${t?.funding?'open':''}><summary>Funding (ถ้ามี)</summary>${field('Funding สะสม: จ่ายเป็นบวก / ได้รับเป็นลบ','funding','number',t?.funding||0,'step="any"')}<p>ใช้สกุลเงินผลกำไรของสัญญา · กรอกยอดสุทธิสะสม ไม่รวมซ้ำในค่าธรรมเนียม · รับรู้ในรายงานเมื่อปิดรายการ</p></details>`+textarea('บันทึกผลจริง','note',t?.note||'');
   $('#journal-error').textContent='';
-  if($('#journal-form').elements.linkId)$('#journal-form').elements.linkId.onchange=e=>{const p=listOf('plans').find(p=>p.id===e.target.value);if(p)fillLinkedPlan(p);else updateJournalForm()};
+  bindJournalImage(t,p);
+  if($('#journal-form').elements.linkId)$('#journal-form').elements.linkId.onchange=e=>{const p=listOf('plans').find(p=>p.id===e.target.value);JournalImage.base(t?.chartBefore||p?.chartBefore);if(p)fillLinkedPlan(p);else updateJournalForm()};
   updateJournalForm();$('#journal-dialog').showModal();
 }
 function journalValues(){const f=Object.fromEntries(new FormData($('#journal-form')));f.planning=$('#journal-planning').checked;return f}
@@ -102,14 +103,19 @@ function updateJournalForm(){
 $('#journal-form').oninput=updateJournalForm;
 $('#journal-form').onchange=updateJournalForm;
 $('#apply-size').onclick=()=>{try{const s=journalSizing(journalValues());$('#journal-form').elements.quantity.value=String(Number(s.quantity.toFixed(12)));toast('ใส่จำนวนตามแผนแล้ว ตรวจให้ตรงกับจำนวนที่เปิดจริง')}catch{}};
+$('#journal-dialog').addEventListener('cancel',e=>{if($('#journal-form').inert)e.preventDefault()});
 $('#journal-close').onclick=()=>$('#journal-dialog').close();
 $('#journal-status').onchange=render;
 $('#journal-form').onsubmit=async e=>{
   e.preventDefault();if(!featureAllowed())return;
   try{
-    const next=JournalCore.build(data,journalValues(),journalContext,()=>crypto.randomUUID());
+    if(JournalImage.busy())throw Error('รอเตรียมภาพให้เสร็จก่อน');
+    const revision=cloudRevision,values=journalValues();
+    const next=JournalCore.build(data,values,journalContext,()=>crypto.randomUUID());
     if(!valid(next))throw Error('ตรวจพอร์ต วันที่ และข้อมูลตัวเลขให้ครบ');
     $('#journal-form').inert=true;
+    await attachJournalImage(next,values,journalContext);
+    if(revision!==cloudRevision)throw Error('ข้อมูลเปลี่ยนระหว่างอัปโหลด กรุณาโหลดข้อมูลล่าสุด');
     if(await save(next)){$('#journal-dialog').close();toast('บันทึกรายการแล้ว')}else $('#journal-error').textContent='ยังยืนยันการบันทึกไม่ได้ ตรวจสถานะการเชื่อมต่อด้านบน';
   }catch(error){$('#journal-error').textContent=error.message}finally{$('#journal-form').inert=false}
 };

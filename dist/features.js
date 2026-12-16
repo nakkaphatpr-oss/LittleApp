@@ -45,7 +45,7 @@ function renderPlans(){
 }
 function renderReviews(){
   const rows=listOf('reviews').filter(r=>accountMatches(r)&&strategyMatches(r)).sort((a,b)=>b.date.localeCompare(a.date));
-  $('#feature-page').innerHTML=`<p>สมุดทบทวนแสดงทุกสกุลเงิน โดยกรองตามพอร์ตและกลยุทธ์</p><div class="review-grid">${rows.map(r=>{const linked=[...data.trades,...listOf('spotTransactions')].find(t=>t.id===r.tradeId);return `<article class="panel review-card"><div class="panel-title"><h2>${esc(r.title)}</h2><span class="tag">${esc(r.emotion)}</span></div><p>${esc(r.date)} · ${meta(r)}</p><p>${r.tradeId?'อ้างอิง: '+esc(linked?linked.symbol||linked.asset:'รายการเดิมถูกลบ'):'บันทึกอิสระ'}</p>${ChartImages.gallery(r)}${r.image?`<p>ภาพเดิม (ยังไม่ได้จัดเป็น Before / After)</p><a href="${r.image}" download="LittleApp-chart.jpg"><img src="${r.image}" alt="ภาพกราฟประกอบบันทึก ${esc(r.title)}" loading="lazy"></a>`:''}${[['เหตุผลเข้า',r.entryReason],['เหตุผลออก',r.exitReason],['ข้อผิดพลาด',r.mistakes],['บทเรียน',r.lesson],['บันทึกเพิ่มเติม',r.note]].filter(v=>v[1]).map(([title,text])=>`<h3>${title}</h3><p class="preserve-lines">${esc(text)}</p>`).join('')}<div>${actionButtons('review',r.id)}</div></article>`}).join('')||'<article class="panel empty">ยังไม่มีบันทึกทบทวนในพอร์ตนี้</article>'}</div>`;
+  $('#feature-page').innerHTML=`<p>สมุดทบทวนแสดงทุกสกุลเงิน โดยกรองตามพอร์ตและกลยุทธ์</p><div class="review-grid">${rows.map(r=>{const linked=[...data.trades,...listOf('spotTransactions')].find(t=>t.id===r.tradeId);return `<article class="panel review-card"><div class="panel-title"><h2>${esc(r.title)}</h2><span class="tag">${esc(r.emotion)}</span></div><p>${esc(r.date)} · ${meta(r)}</p><p>${r.tradeId?'อ้างอิง: '+esc(linked?linked.symbol||linked.asset:'รายการเดิมถูกลบ'):'บันทึกอิสระ'}</p>${ChartImages.gallery({...r,chartBefore:r.chartBefore||sourceBefore(r.tradeId)})}${r.image?`<p>ภาพเดิม (ยังไม่ได้จัดเป็น Before / After)</p><a href="${r.image}" download="LittleApp-chart.jpg"><img src="${r.image}" alt="ภาพกราฟประกอบบันทึก ${esc(r.title)}" loading="lazy"></a>`:''}${[['เหตุผลเข้า',r.entryReason],['เหตุผลออก',r.exitReason],['ข้อผิดพลาด',r.mistakes],['บทเรียน',r.lesson],['บันทึกเพิ่มเติม',r.note]].filter(v=>v[1]).map(([title,text])=>`<h3>${title}</h3><p class="preserve-lines">${esc(text)}</p>`).join('')}<div>${actionButtons('review',r.id)}</div></article>`}).join('')||'<article class="panel empty">ยังไม่มีบันทึกทบทวนในพอร์ตนี้</article>'}</div>`;
 }
 render=function(){
   if(!extraViews.includes(view)){$('#feature-page').hidden=true;$('#stats').hidden=false;$('.records-panel').hidden=false;legacyRender();return}
@@ -84,7 +84,16 @@ function openFeature(mode,id,seed={}){
   }
   $('#feature-fields').innerHTML=fields;
   $('#feature-form').oninput=()=>{if(featureMode==='plan')previewPlan()};
-  if(mode==='plan')previewPlan();if(mode==='review'){ChartImages.bind();if(featureImage){previewImage();$('#remove-image').onclick=()=>{featureImage='';previewImage()}}}
+  if(mode==='plan')previewPlan();if(mode==='review'){ChartImages.bind();
+    const link=$('#feature-form').elements.tradeId;
+    const original=document.createElement('div');
+    $('#feature-extra').prepend(original);
+    function showOriginal(){
+      const chartBefore=sourceBefore(link.value);
+      original.innerHTML=chartBefore?'<p>ภาพจากรายการเทรด · ใช้เมื่อไม่ได้แนบ Before แยกในบททบทวน</p>'+JournalImage.gallery({chartBefore}):'';
+    }
+    link.addEventListener('change',showOriginal);showOriginal();
+    if(featureImage){previewImage();$('#remove-image').onclick=()=>{featureImage='';previewImage()}}}
   $('#feature-dialog').showModal();
 }
 function planFromForm(){const p=Object.fromEntries(new FormData($('#feature-form')));for(const k of ['entry','stop','target','multiplier','risk','feeReserve','step'])p[k]=Number(p[k]);return p}

@@ -57,6 +57,10 @@ const LittleCore = (() => {
     return {quantity,riskUsed,expected,rr:riskUsed?expected/riskUsed:0,currency:inv?'BTC':p.asset==='XAUUSD'?'USD':'USDT'};
   }
   function validExtra(d){
+    for(const r of [...d.trades,...(d.plans||[])]){
+      const ref=r.chartBefore;
+      if(ref!=null&&(ref.stage!=='before'||typeof ref.fileId!=='string'||!/^[A-Za-z0-9_-]{10,150}$/.test(ref.fileId)))return false;
+    }
     const tx=d.spotTransactions||[],plans=d.plans||[],reviews=d.reviews||[],quotes=d.spotQuotes||[];
     if(![tx,plans,reviews,quotes].every(Array.isArray)||tx.length+plans.length+reviews.length+d.trades.length+d.holdings.length>10000||quotes.length>10000)return false;
     const ids=new Set(),accountIds=new Set((d.accounts||[]).map(a=>a.id));

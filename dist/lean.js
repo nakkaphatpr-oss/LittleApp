@@ -2,7 +2,7 @@
 let insightTab='summary',reviewTradeFilter='';
 const leanRender=render,leanSwitch=switchView,leanAnalytics=renderAnalytics,leanReviews=renderReviews,leanJournal=openJournal;
 function sourceRecord(id){return data.trades.find(r=>r.id===id)||listOf('spotTransactions').find(r=>r.id===id)}
-function reviewButton(id){const count=listOf('reviews').filter(r=>r.tradeId===id).length;return `<button class="row-action" data-linked-review="${esc(id)}">ทบทวน${count?' ('+count+')':''}</button>`}
+function reviewButton(id){const count=listOf('reviews').filter(r=>r.tradeId===id).length;return `<button type="button" class="row-action" data-linked-review="${esc(id)}">ทบทวน${count?' ('+count+')':''}</button>`}
 function openRecord(id){
   const r=sourceRecord(id);if(!r){toast('รายการต้นทางถูกลบแล้ว');return}
   if($('#feature-dialog').open&&$('#feature-dialog').dataset.dirty==='1'&&!confirm('มีข้อมูลที่ยังไม่บันทึก ต้องการเปิดรายการต้นทางหรือไม่?'))return;
@@ -29,7 +29,7 @@ $('#linked-review-close').onclick=()=>$('#linked-review-dialog').close();
 openJournal=function(kind,id){
   leanJournal(kind,id);if(!$('#journal-dialog').open)return;
   const t=data.trades.find(t=>t.id===id);
-  $('#journal-related').innerHTML=t?`<p>ภาพกราฟ เหตุผลเข้าออก และบทเรียนอยู่กับรายการนี้</p>${reviewButton(t.id)}`:'<p>บันทึกรายการเปิดจริงก่อน แล้วจึงแนบภาพและเขียนทบทวนได้</p>';
+  $('#journal-related').innerHTML=t?`<p>ภาพกราฟ เหตุผลเข้าออก และบทเรียนอยู่กับรายการนี้</p>${reviewButton(t.id)}`:'<p>แนบภาพ After และเขียนทบทวนได้หลังบันทึกการเปิดจริง</p>';
 };
 function calendarPanel(rows){
   const month=analyticsAnchor.slice(0,7),year=+month.slice(0,4),m=+month.slice(5),days=new Date(Date.UTC(year,m,0)).getUTCDate(),offset=(new Date(month+'-01T00:00:00Z').getUTCDay()+6)%7;
