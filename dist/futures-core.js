@@ -38,6 +38,7 @@ const FuturesCore=(()=>{
  }
  function valid(t){
   try{
+  if(t.openTime&&((!t.closes?.length&&t.exit!==null&&t.date===t.closeDate&&t.closeTime&&t.closeTime<t.openTime)||t.closes?.some(c=>c.date===t.date&&c.closeTime&&c.closeTime<t.openTime)))return false;
   if(t.charges!=null){
    if(!Array.isArray(t.charges)||t.charges.length>1000||t.charges.length&&((t.funding||0)!==0||[...(t.entries||[]),...(t.closes||[])].some(r=>r.funding!==0)))return false;
    const ids=new Set();for(const c of t.charges){if(!c||typeof c.id!=='string'||!c.id||ids.has(c.id)||!['Funding','Swap'].includes(c.type)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(c.time)||!day(c.time.slice(0,10))||+c.time.slice(11,13)>23||+c.time.slice(14,16)>59||+(c.time.slice(17)||0)>59||c.time.slice(0,10)<t.date||t.exit!==null&&c.time.slice(0,10)>t.closeDate||!Number.isFinite(c.amount)||c.amount===0||typeof c.note!=='string'||c.note.length>3000)return false;ids.add(c.id)}
@@ -76,6 +77,25 @@ const FuturesCore=(()=>{
   const quantity=baseOpen.quantity+entries.reduce((s,r)=>s+r.quantity,0),entry=t.asset==='BTCUSD'?quantity/(baseOpen.quantity/baseOpen.entry+entries.reduce((s,r)=>s+r.quantity/r.price,0)):(baseOpen.quantity*baseOpen.entry+entries.reduce((s,r)=>s+r.quantity*r.price,0))/quantity;
   const next=sync({...t,baseOpen,entries,closes,quantity,entry});if(!valid(next))throw Error('ตรวจวันที่ จำนวน ราคา และลำดับไม้เข้า/ปิด');return next;
  }
- return {remaining,events,closeEvents,realized,unrealized,valid,change,sync,closedQuantity,addEntry,replay};
+ function scenario(t,price){
+  if(!Number.isFinite(price)||price<=0)return null;
+  const state=t.baseOpen&&t.exit===null?replay(t):t;
+  const amount=gross({...t,entry:state.entry},price,t.exit===null?remaining(t):t.quantity);
+  return Number.isFinite(amount)?amount:null;
+ }
+ function holding(t,now=Date.now()){
+  const clock=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  const open=t.exit===null;
+  const end=open?new Date(now+25200000).toISOString().slice(0,10):t.closeDate;
+  const times=(t.closes||[]).filter(c=>c.date===end).map(c=>c.closeTime);
+  const last=times.length?(times.every(clock)?times.sort().at(-1):null):t.closeTime;
+  const days=(Date.parse(end)-Date.parse(t.date))/86400000;
+  if(!Number.isFinite(days)||days<0)return '—';
+  if(!clock(t.openTime)||(!open&&!clock(last)))return days?days+' วัน (ตามวันที่)':'ภายในวันเดียว';
+  const minutes=Math.floor(((open?now:Date.parse(end+'T'+last+':00+07:00'))-Date.parse(t.date+'T'+t.openTime+':00+07:00'))/60000);
+  if(minutes<0)return 'ยังไม่ถึงเวลาเปิด';
+  return (minutes>=1440?Math.floor(minutes/1440)+' วัน ':'')+(minutes>=60?Math.floor(minutes/60)%24+' ชม. ':'')+minutes%60+' นาที';
+ }
+ return {scenario,holding,remaining,events,closeEvents,realized,unrealized,valid,change,sync,closedQuantity,addEntry,replay};
 })();
 if(typeof module!=='undefined')module.exports=FuturesCore;
