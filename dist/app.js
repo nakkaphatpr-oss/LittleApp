@@ -46,7 +46,6 @@ async function loadCloud(){
 async function save(next){
   next={...next,accounts:next.accounts||defaultAccounts()};
   if(!cloudUser||!cloudReady||cloudBusy){toast('กรุณาโหลดข้อมูลให้สำเร็จก่อนบันทึก');return false}
-  if(!SheetStore.canWrite()){toast('เครื่องนี้มีสิทธิ์อ่านอย่างเดียว');return false}
   if(!valid(next)){toast('ข้อมูลไม่ถูกต้อง หรือมีรายการขายเกินจำนวนที่ถือ');return false}
   if(new TextEncoder().encode(JSON.stringify(next)).length>8000000){toast('ข้อมูลเกิน 8 MB กรุณาสำรองข้อมูลแล้วลดภาพแนบ');return false}
   const generation=cloudGeneration;cloudBusy=true;
@@ -69,7 +68,7 @@ async function save(next){
   }finally{cloudBusy=false;$('#entry-form').inert=false;$('#app-shell').inert=false;}
 }
 async function initCloud(){
- cloudUser={id:'local-owner'};$('#app-shell').hidden=false;$('#account-email').textContent='กรณีศึกษาสาธารณะ · ข้อมูลจาก Google Sheets';$('#sync').onclick=()=>loadCloud();await loadCloud();
+ cloudUser={id:'local-owner'};$('#app-shell').hidden=false;$('#account-email').textContent='Google Sheets';$('#sync').onclick=()=>loadCloud();await loadCloud();
 }
 
 function stat(label,value,unit,sub,icon){return `<article class="stat"><div class="stat-label">${label}<span>${icon}</span></div><strong>${value}<em>${unit}</em></strong><small>${sub}</small></article>`}

@@ -1,19 +1,3 @@
-const {verify,createPublicKey}=require('node:crypto');
-function trusted(req,body){
- try{
-  const ts=req.headers['x-device-time'],sig=req.headers['x-device-proof'];
-  if(!/^\d{13}$/.test(ts)||Math.abs(Date.now()-Number(ts))>300000||!sig)return false;
-  const message=Buffer.from('journal-v1\n'+ts+'\n'+JSON.stringify(body));
-  const signature=Buffer.from(sig,'base64');
-  return [process.env.LITTLEAPP_DEVICE_PUBLIC_KEY,process.env.LITTLEAPP_IPHONE_PUBLIC_KEY].some(encoded=>{
-   if(!encoded)return false;
-   try{
-    const key=createPublicKey({key:Buffer.from(encoded,'base64url'),type:'spki',format:'der'});
-    return key.asymmetricKeyType==='ec'&&key.asymmetricKeyDetails.namedCurve==='prime256v1'&&verify('sha256',message,{key,dsaEncoding:'ieee-p1363'},signature);
-   }catch{return false}
-  });
- }catch{return false}
-}
 module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const url=process.env.GOOGLE_SHEETS_WEB_APP_URL,bridge=process.env.GOOGLE_SHEETS_BRIDGE_TOKEN;
@@ -26,8 +10,8 @@ module.exports=async function handler(req,res){
    if(action==='image'){if(!/^[A-Za-z0-9_-]{10,150}$/.test(String(req.query.id||'')))return res.status(400).json({ok:false,error:'INVALID_IMAGE'});query.set('id',req.query.id)}
    target+='?'+query;
   }else if(req.method==='POST'){
+   if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return res.status(415).json({ok:false,error:'INVALID_REQUEST'});
    const f=typeof req.body==='string'?JSON.parse(req.body):req.body;
-   if(!trusted(req,f))return res.status(403).json({ok:false,error:'DEVICE_REQUIRED'});
    if(!f||!['auth','begin','part','commit','imageUpload'].includes(f.action)||Buffer.byteLength(JSON.stringify(f))>600000)return res.status(400).json({ok:false,error:'INVALID_REQUEST'});
    options={...options,method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...f,token:bridge})};
   }else return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});

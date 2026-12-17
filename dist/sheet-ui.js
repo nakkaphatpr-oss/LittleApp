@@ -1,7 +1,6 @@
 // No financial data is written locally. IndexedDB is read only for one-time migration.
 $('#account-email').insertAdjacentHTML('afterend','<button hidden id="sheet-migrate">ย้ายข้อมูลเดิมในเครื่อง → Sheets</button><a href="https://docs.google.com/spreadsheets/d/1Q_-RurDQmXYWWK6PtG5BoA9oqUZiP6yevci8JOB5kgc/edit" target="_blank" rel="noopener">เปิด Google Sheets</a>');
 
-const sheetFeatureAllowed=featureAllowed;featureAllowed=function(){if(!SheetStore.canWrite()){toast('เครื่องนี้มีสิทธิ์อ่านอย่างเดียว');return false}return sheetFeatureAllowed()};
 $('#sheet-migrate').onclick=async()=>{if(!featureAllowed())return;let migrating=false;try{if(cloudRevision!==0)throw Error('ชีตมีข้อมูลแล้ว เพื่อไม่ทับข้อมูล ให้ส่งออกชุดเดิมแล้วตรวจเปรียบเทียบก่อนนำเข้า');const legacy=await LocalStore.read();if(!legacy?.payload)throw Error('ไม่พบข้อมูลในเบราว์เซอร์นี้ หากอยู่ Supabase ใช้ไฟล์สำรอง JSON จากรุ่นเดิมหรือช่อง payload');if(!valid(legacy.payload))throw Error('ข้อมูลเดิมไม่ผ่านการตรวจสอบ');const counts=Object.entries(legacy.payload).filter(([,v])=>Array.isArray(v)).map(([k,v])=>k+': '+v.length).join('\n');if(!confirm('ย้ายข้อมูลทั้งหมดนี้ไปชีตสาธารณะ?\n'+counts+'\nข้อมูลเดิมในเครื่องจะยังอยู่จนคุณตรวจครบ'))return;
  if(cloudBusy)throw Error('กรุณารอการบันทึกปัจจุบันให้เสร็จก่อน');
  migrating=true;cloudBusy=true;$('#app-shell').inert=true;cloudStatus('กำลังย้ายและตรวจสอบข้อมูล…');
